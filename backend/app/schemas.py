@@ -14,6 +14,7 @@ class StatsResponse(BaseModel):
     total_eleves: int
     total_classes: int
     total_matieres: int
+    moyenne_generale: Optional[float] = None
 
 class ClasseBase(BaseModel):
     nom: str = Field(..., min_length=1, max_length=100)

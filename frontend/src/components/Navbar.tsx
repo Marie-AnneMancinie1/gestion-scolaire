@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { clearToken } from "@/lib/api";
+import { removeToken } from "@/lib/api";
 
 const links = [
   { href: "/dashboard", label: "Tableau de bord" },
@@ -17,8 +17,8 @@ export default function Navbar() {
   const router = useRouter();
 
   const handleLogout = () => {
-    clearToken();
-    router.push("/login");
+    removeToken();
+    router.replace("/login");
   };
 
   return (
@@ -42,6 +42,7 @@ export default function Navbar() {
             </Link>
           ))}
           <button
+            type="button"
             onClick={handleLogout}
             className="ml-2 bg-rose-600 hover:bg-rose-700 px-3 py-1 rounded text-xs font-semibold"
           >

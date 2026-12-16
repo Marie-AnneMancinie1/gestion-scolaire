@@ -2,47 +2,69 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
 export function getToken(): string | null {
   if (typeof window === "undefined") return null;
-  return localStorage.getItem("horizon_token");
+  return localStorage.getItem("access_token");
 }
 
-export function setToken(token: string) {
-  localStorage.setItem("horizon_token", token);
+export function setToken(token: string): void {
+  if (typeof window !== "undefined") {
+    localStorage.setItem("access_token", token);
+  }
 }
 
-export function clearToken() {
-  localStorage.removeItem("horizon_token");
+export function removeToken(): void {
+  if (typeof window !== "undefined") {
+    localStorage.removeItem("access_token");
+  }
 }
 
-export async function apiFetch<T>(
-  endpoint: string,
-  options: RequestInit = {}
-): Promise<T> {
-  const token = getToken();
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-    ...(options.headers as Record<string, string>),
-  };
+export async function loginUser(email: string, password: string) {
+  const res = await fetch(`${API_URL}/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  });
 
-  if (token) {
-    headers["Authorization"] = `Bearer ${token}`;
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const message = Array.isArray(data.detail)
+      ? data.detail.map((d: { msg?: string }) => d.msg).join(", ")
+      : data.detail || `Erreur HTTP ${res.status}`;
+    throw new Error(message);
   }
 
-  const res = await fetch(`${API_URL}${endpoint}`, {
+  setToken(data.access_token);
+  return data;
+}
+
+export async function apiFetch(path: string, options: RequestInit = {}) {
+  const token = getToken();
+  const headers = new Headers(options.headers || {});
+  if (!headers.has("Content-Type") && options.body) {
+    headers.set("Content-Type", "application/json");
+  }
+  if (token) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+
+  const res = await fetch(`${API_URL}${path}`, {
     ...options,
     headers,
   });
 
   if (res.status === 401 && typeof window !== "undefined") {
-    clearToken();
+    removeToken();
     window.location.href = "/login";
     throw new Error("Session expirée");
   }
 
   if (!res.ok) {
-    const err = await res.json().catch(() => ({ detail: "Erreur serveur" }));
-    throw new Error(err.detail || `Erreur HTTP ${res.status}`);
+    const data = await res.json().catch(() => ({}));
+    const message = Array.isArray(data.detail)
+      ? data.detail.map((d: { msg?: string }) => d.msg).join(", ")
+      : data.detail || `Erreur HTTP ${res.status}`;
+    throw new Error(message);
   }
 
-  if (res.status === 204) return null as T;
+  if (res.status === 204) return null;
   return res.json();
 }

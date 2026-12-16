@@ -7,20 +7,18 @@ import { apiFetch } from "@/lib/api";
 interface Matiere {
   id: number;
   nom: string;
-  code: string;
   coefficient: number;
 }
 
 export default function MatieresPage() {
   const [matieres, setMatieres] = useState<Matiere[]>([]);
   const [nom, setNom] = useState("");
-  const [code, setCode] = useState("");
-  const [coefficient, setCoefficient] = useState("2");
+  const [coefficient, setCoefficient] = useState("1");
   const [error, setError] = useState("");
 
   const loadMatieres = () => {
     apiFetch<Matiere[]>("/matieres")
-      .then(setMatieres)
+      .then((res) => setMatieres(Array.isArray(res) ? res : []))
       .catch((e) => setError(e.message));
   };
 
@@ -36,16 +34,26 @@ export default function MatieresPage() {
         method: "POST",
         body: JSON.stringify({
           nom,
-          code,
           coefficient: Number(coefficient),
         }),
       });
       setNom("");
-      setCode("");
-      setCoefficient("2");
+      setCoefficient("1");
       loadMatieres();
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Erreur");
+    }
+  };
+
+  const handleDelete = async (matiereId: number) => {
+    setError("");
+    try {
+      await apiFetch(`/matieres/${matiereId}`, {
+        method: "DELETE",
+      });
+      loadMatieres();
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "Erreur lors de la suppression");
     }
   };
 
@@ -54,7 +62,7 @@ export default function MatieresPage() {
       <h1 className="text-2xl font-bold mb-6">Gestion des matières</h1>
       {error && <p className="text-rose-600 mb-4 text-sm">{error}</p>}
 
-      <form onSubmit={handleCreate} className="bg-white p-4 rounded-xl border mb-6 grid grid-cols-1 md:grid-cols-4 gap-3">
+      <form onSubmit={handleCreate} className="bg-white p-4 rounded-xl border mb-6 grid grid-cols-1 md:grid-cols-3 gap-3">
         <input
           placeholder="Nom (ex: Mathématiques)"
           required
@@ -63,16 +71,10 @@ export default function MatieresPage() {
           className="border rounded px-3 py-2 text-sm"
         />
         <input
-          placeholder="Code (ex: MATH101)"
-          required
-          value={code}
-          onChange={(e) => setCode(e.target.value)}
-          className="border rounded px-3 py-2 text-sm"
-        />
-        <input
           type="number"
-          min="1"
-          max="10"
+          step="0.5"
+          min="0.5"
+          max="50"
           placeholder="Coefficient"
           required
           value={coefficient}
@@ -89,18 +91,26 @@ export default function MatieresPage() {
           <thead className="bg-slate-100 text-slate-700">
             <tr>
               <th className="p-3">ID</th>
-              <th className="p-3">Code</th>
-              <th className="p-3">Matière</th>
+              <th className="p-3">Nom</th>
               <th className="p-3">Coefficient</th>
+              <th className="p-3">Actions</th>
             </tr>
           </thead>
           <tbody>
             {matieres.map((m) => (
               <tr key={m.id} className="border-t">
                 <td className="p-3">{m.id}</td>
-                <td className="p-3 font-mono">{m.code}</td>
                 <td className="p-3 font-medium">{m.nom}</td>
                 <td className="p-3">{m.coefficient}</td>
+                <td className="p-3">
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(m.id)}
+                    className="bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold px-3 py-1 rounded"
+                  >
+                    Supprimer
+                  </button>
+                </td>
               </tr>
             ))}
           </tbody>

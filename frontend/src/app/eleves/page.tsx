@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import { apiFetch } from "@/lib/api";
 
@@ -10,7 +9,14 @@ interface Eleve {
   matricule: string;
   nom: string;
   prenom: string;
+  date_naissance: string;
+  sexe: string;
   classe_id: number;
+  classe_nom?: string | null;
+}
+
+interface ElevesResponse {
+  items?: Eleve[];
 }
 
 interface Classe {
@@ -24,12 +30,25 @@ export default function ElevesPage() {
   const [matricule, setMatricule] = useState("");
   const [nom, setNom] = useState("");
   const [prenom, setPrenom] = useState("");
+  const [dateNaissance, setDateNaissance] = useState("2010-01-01");
+  const [sexe, setSexe] = useState("M");
   const [classeId, setClasseId] = useState("");
   const [error, setError] = useState("");
 
   const loadData = () => {
-    apiFetch<Eleve[]>("/eleves").then(setEleves).catch((e) => setError(e.message));
-    apiFetch<Classe[]>("/classes").then(setClasses).catch(() => {});
+    apiFetch<Eleve[] | ElevesResponse>("/eleves?page=1&page_size=100")
+      .then((res) => {
+        const list = Array.isArray(res) ? res : res?.items ?? [];
+        setEleves(list);
+      })
+      .catch((e) => setError(e.message));
+
+    apiFetch<Classe[] | { items?: Classe[] }>("/classes")
+      .then((res) => {
+        const list = Array.isArray(res) ? res : res?.items ?? [];
+        setClasses(list);
+      })
+      .catch(() => {});
   };
 
   useEffect(() => {
@@ -46,6 +65,8 @@ export default function ElevesPage() {
           matricule,
           nom,
           prenom,
+          date_naissance: dateNaissance,
+          sexe,
           classe_id: Number(classeId),
         }),
       });
@@ -58,12 +79,24 @@ export default function ElevesPage() {
     }
   };
 
+  const handleDelete = async (eleveId: number) => {
+    setError("");
+    try {
+      await apiFetch(`/eleves/${eleveId}`, {
+        method: "DELETE",
+      });
+      loadData();
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "Erreur lors de la suppression");
+    }
+  };
+
   return (
     <ProtectedRoute>
       <h1 className="text-2xl font-bold mb-6">Gestion des élèves</h1>
       {error && <p className="text-rose-600 mb-4 text-sm">{error}</p>}
 
-      <form onSubmit={handleCreate} className="bg-white p-4 rounded-xl border mb-6 grid grid-cols-1 md:grid-cols-5 gap-3">
+      <form onSubmit={handleCreate} className="bg-white p-4 rounded-xl border mb-6 grid grid-cols-1 md:grid-cols-6 gap-3">
         <input
           placeholder="Matricule (ex: CH-2026-001)"
           required
@@ -85,6 +118,21 @@ export default function ElevesPage() {
           onChange={(e) => setPrenom(e.target.value)}
           className="border rounded px-3 py-2 text-sm"
         />
+        <input
+          type="date"
+          required
+          value={dateNaissance}
+          onChange={(e) => setDateNaissance(e.target.value)}
+          className="border rounded px-3 py-2 text-sm"
+        />
+        <select
+          value={sexe}
+          onChange={(e) => setSexe(e.target.value)}
+          className="border rounded px-3 py-2 text-sm"
+        >
+          <option value="M">Masculin (M)</option>
+          <option value="F">Féminin (F)</option>
+        </select>
         <select
           required
           value={classeId}
@@ -96,7 +144,7 @@ export default function ElevesPage() {
             <option key={c.id} value={c.id}>{c.nom}</option>
           ))}
         </select>
-        <button className="bg-sky-600 hover:bg-sky-700 text-white font-semibold rounded px-4 py-2 text-sm">
+        <button className="md:col-span-6 bg-sky-600 hover:bg-sky-700 text-white font-semibold rounded px-4 py-2 text-sm">
           Inscrire
         </button>
       </form>
@@ -105,24 +153,34 @@ export default function ElevesPage() {
         <table className="w-full text-sm text-left">
           <thead className="bg-slate-100 text-slate-700">
             <tr>
+              <th className="p-3">ID</th>
               <th className="p-3">Matricule</th>
               <th className="p-3">Nom</th>
               <th className="p-3">Prénom</th>
+              <th className="p-3">Date naissance</th>
+              <th className="p-3">Sexe</th>
               <th className="p-3">Classe ID</th>
-              <th className="p-3">Bulletin</th>
+              <th className="p-3">Actions</th>
             </tr>
           </thead>
           <tbody>
             {eleves.map((el) => (
               <tr key={el.id} className="border-t">
+                <td className="p-3">{el.id}</td>
                 <td className="p-3 font-mono">{el.matricule}</td>
                 <td className="p-3 font-medium">{el.nom}</td>
                 <td className="p-3">{el.prenom}</td>
+                <td className="p-3">{el.date_naissance}</td>
+                <td className="p-3">{el.sexe}</td>
                 <td className="p-3">{el.classe_id}</td>
                 <td className="p-3">
-                  <Link href={`/eleves/${el.id}`} className="text-sky-600 hover:underline font-medium">
-                    Voir le relevé
-                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(el.id)}
+                    className="bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold px-3 py-1 rounded"
+                  >
+                    Supprimer
+                  </button>
                 </td>
               </tr>
             ))}

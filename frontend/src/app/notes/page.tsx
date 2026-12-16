@@ -9,7 +9,7 @@ interface Note {
   eleve_id: number;
   matiere_id: number;
   valeur: number;
-  trimestre: string;
+  date: string;
 }
 
 interface Eleve {
@@ -30,13 +30,30 @@ export default function NotesPage() {
   const [eleveId, setEleveId] = useState("");
   const [matiereId, setMatiereId] = useState("");
   const [valeur, setValeur] = useState("");
-  const [trimestre, setTrimestre] = useState("Trimestre 1");
+  const [dateNote, setDateNote] = useState(() => new Date().toISOString().slice(0, 10));
   const [error, setError] = useState("");
 
   const loadData = () => {
-    apiFetch<Note[]>("/notes").then(setNotes).catch((e) => setError(e.message));
-    apiFetch<Eleve[]>("/eleves").then(setEleves).catch(() => {});
-    apiFetch<Matiere[]>("/matieres").then(setMatieres).catch(() => {});
+    apiFetch<Note[] | { items?: Note[] }>("/notes")
+      .then((res) => {
+        const list = Array.isArray(res) ? res : res?.items ?? [];
+        setNotes(list);
+      })
+      .catch((e) => setError(e.message));
+
+    apiFetch<Eleve[] | { items?: Eleve[] }>("/eleves?page=1&page_size=100")
+      .then((res) => {
+        const list = Array.isArray(res) ? res : res?.items ?? [];
+        setEleves(list);
+      })
+      .catch(() => {});
+
+    apiFetch<Matiere[] | { items?: Matiere[] }>("/matieres")
+      .then((res) => {
+        const list = Array.isArray(res) ? res : res?.items ?? [];
+        setMatieres(list);
+      })
+      .catch(() => {});
   };
 
   useEffect(() => {
@@ -53,13 +70,25 @@ export default function NotesPage() {
           eleve_id: Number(eleveId),
           matiere_id: Number(matiereId),
           valeur: Number(valeur),
-          trimestre,
+          date: dateNote,
         }),
       });
       setValeur("");
       loadData();
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Erreur");
+    }
+  };
+
+  const handleDelete = async (noteId: number) => {
+    setError("");
+    try {
+      await apiFetch(`/notes/${noteId}`, {
+        method: "DELETE",
+      });
+      loadData();
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "Erreur lors de la suppression");
     }
   };
 
@@ -77,7 +106,9 @@ export default function NotesPage() {
         >
           <option value="">Élève</option>
           {eleves.map((el) => (
-            <option key={el.id} value={el.id}>{el.prenom} {el.nom}</option>
+            <option key={el.id} value={el.id}>
+              {el.id} - {el.prenom} {el.nom}
+            </option>
           ))}
         </select>
 
@@ -89,7 +120,9 @@ export default function NotesPage() {
         >
           <option value="">Matière</option>
           {matieres.map((m) => (
-            <option key={m.id} value={m.id}>{m.nom}</option>
+            <option key={m.id} value={m.id}>
+              {m.id} - {m.nom}
+            </option>
           ))}
         </select>
 
@@ -97,23 +130,21 @@ export default function NotesPage() {
           type="number"
           step="0.25"
           min="0"
-          max="20"
-          placeholder="Note /20"
+          max="100"
+          placeholder="Valeur"
           required
           value={valeur}
           onChange={(e) => setValeur(e.target.value)}
           className="border rounded px-3 py-2 text-sm"
         />
 
-        <select
-          value={trimestre}
-          onChange={(e) => setTrimestre(e.target.value)}
+        <input
+          type="date"
+          required
+          value={dateNote}
+          onChange={(e) => setDateNote(e.target.value)}
           className="border rounded px-3 py-2 text-sm"
-        >
-          <option value="Trimestre 1">Trimestre 1</option>
-          <option value="Trimestre 2">Trimestre 2</option>
-          <option value="Trimestre 3">Trimestre 3</option>
-        </select>
+        />
 
         <button className="bg-sky-600 hover:bg-sky-700 text-white font-semibold rounded px-4 py-2 text-sm">
           Enregistrer
@@ -127,8 +158,9 @@ export default function NotesPage() {
               <th className="p-3">ID</th>
               <th className="p-3">Élève ID</th>
               <th className="p-3">Matière ID</th>
-              <th className="p-3">Trimestre</th>
-              <th className="p-3">Note (/20)</th>
+              <th className="p-3">Valeur</th>
+              <th className="p-3">Date</th>
+              <th className="p-3">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -137,8 +169,17 @@ export default function NotesPage() {
                 <td className="p-3">{n.id}</td>
                 <td className="p-3">{n.eleve_id}</td>
                 <td className="p-3">{n.matiere_id}</td>
-                <td className="p-3">{n.trimestre}</td>
                 <td className="p-3 font-semibold">{n.valeur}</td>
+                <td className="p-3">{n.date}</td>
+                <td className="p-3">
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(n.id)}
+                    className="bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold px-3 py-1 rounded"
+                  >
+                    Supprimer
+                  </button>
+                </td>
               </tr>
             ))}
           </tbody>
